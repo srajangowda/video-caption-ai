@@ -1,0 +1,50 @@
+name: Video Caption Generator
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: "Video URL"
+        required: true
+
+jobs:
+  process-video:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v3
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install ffmpeg -y
+
+      - name: Install Python + Whisper
+        run: |
+          pip install openai-whisper
+
+      - name: Download Video
+        run: |
+          curl -L "${{ github.event.inputs.video_url }}" -o video.mp4
+
+      - name: Extract Audio
+        run: |
+          ffmpeg -i video.mp4 -q:a 0 -map a audio.mp3
+
+      - name: Transcribe Audio
+        run: |
+          whisper audio.mp3 --model base --output_format txt
+
+      - name: Generate Caption
+        run: |
+          python3 <<EOF
+          text = open("audio.txt").read()
+
+          caption = f"🔥 Viral Clip:\\n{text[:200]}...\\n\\n#video #viral #reels"
+          open("output.txt","w").write(caption)
+          EOF
+
+      - name: Upload Result
+        uses: actions/upload-artifact@v3
+        with:
+          name: result
+          path: output.txt
